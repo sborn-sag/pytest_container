@@ -84,10 +84,20 @@ def test_inspect(
         and inspect.mounts[0].destination == "/src"
     )
 
-    assert inspect.network.ip_address or "" == host.check_output(
-        f"{container_runtime.runner_binary} inspect --format "
-        '"{{ .NetworkSettings.IPAddress }}" ' + _CTR_NAME
+    # Docker 29 only sets the IP per network and prints "invalid IP" for an
+    # unset IP in Go templates, so read the json instead
+    net_settings = json.loads(
+        host.check_output(
+            f"{container_runtime.runner_binary} inspect --format "
+            '"{{ json .NetworkSettings }}" ' + _CTR_NAME
+        )
     )
+    ip_addresses = [net_settings.get("IPAddress")] + [
+        network.get("IPAddress")
+        for network in (net_settings.get("Networks") or {}).values()
+    ]
+    expected_ip = next((ip for ip in ip_addresses if ip), None)
+    assert inspect.network.ip_address == expected_ip
 
 
 @pytest.mark.parametrize("container", [LEAP], indirect=True)
