@@ -141,6 +141,13 @@ jobs:
           sudo apt-get remove buildah
           ! command -v buildah
 
+      # needed by test_port_forwarding.py, pasta does not support 1k port forwards
+      - name: install slirp4netns
+        if: ${{ matrix.container_runtime == 'podman' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y slirp4netns
+
       - run: |
           export CUR_USER="$(whoami)"
           sudo loginctl enable-linger ${CUR_USER}

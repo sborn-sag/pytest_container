@@ -18,7 +18,9 @@ from pytest_container.pod import Pod
 from pytest_container.pod import PodLauncher
 from pytest_container.runtime import LOCALHOST
 from pytest_container.runtime import OciRuntimeBase
+from pytest_container.runtime import PodmanRuntime
 from pytest_container.runtime import Version
+from pytest_container.runtime import get_selected_runtime
 
 from .images import NGINX_URL
 from .images import WEB_SERVER
@@ -36,7 +38,8 @@ def _create_nginx_container(number: int) -> DerivedContainer:
     :file:`tests/base/files/mk_certs.sh`.
 
     The Container includes additional 500 TCP and 500 UDP port forwards to
-    stress test the random port finder.
+    stress test the random port finder. With podman it uses slirp4netns, as
+    pasta does not support that many port forwards.
 
     """
     return DerivedContainer(
@@ -63,6 +66,11 @@ RUN set -euox pipefail; \
             PortForwarding(container_port=n, protocol=NetworkProtocol.UDP)
             for n in range(200, 700)
         ],
+        extra_launch_args=(
+            ["--network=slirp4netns"]
+            if isinstance(get_selected_runtime(), PodmanRuntime)
+            else []
+        ),
     )
 
 
